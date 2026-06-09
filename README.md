@@ -55,9 +55,7 @@ The platform covers **seven distinct engineering tasks**, each representing a pr
 
 ## 3. System Architecture
 
-> **📐 Architecture diagram — to be added manually.**
-
-<!-- INSERT ARCHITECTURE DIAGRAM HERE -->
+<img width="923" height="478" alt="image" src="https://github.com/user-attachments/assets/4394e508-7b08-4a0b-bc1e-3731b8be45f8" />
 
 ### Data Flow Summary
 
