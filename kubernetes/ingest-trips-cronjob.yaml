@@ -1,0 +1,43 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: ingest-trips-cronjob
+  namespace: default
+spec:
+  schedule: "0 1 * * *"        # runs daily at 01:00 UTC
+  concurrencyPolicy: Forbid    # second job won't start if first still running
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: ingest-trips
+              image: rideco-ingest:latest
+              imagePullPolicy: Never
+              env:
+                - name: FILE_NAME
+                  value: "trips.csv"
+                - name: ADLS_CONTAINER
+                  valueFrom:
+                    configMapKeyRef:
+                      name: rideco-ingestion-config
+                      key: ADLS_CONTAINER
+                - name: LOG_LEVEL
+                  valueFrom:
+                    configMapKeyRef:
+                      name: rideco-ingestion-config
+                      key: LOG_LEVEL
+                - name: ADLS_CONNECTION_STRING
+                  valueFrom:
+                    secretKeyRef:
+                      name: rideco-ingestion-secret
+                      key: ADLS_CONNECTION_STRING
+              volumeMounts:
+                - name: csv-data
+                  mountPath: /data
+          volumes:
+            - name: csv-data
+              hostPath:
+                path: /data

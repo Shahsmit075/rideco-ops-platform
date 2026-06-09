@@ -1,0 +1,164 @@
+name: RideCo Infrastructure CI/CD
+
+on:
+  push:
+    branches:
+      - '**'
+  pull_request:
+    branches:
+      - main
+
+env:
+  TF_VERSION: "1.7.0"
+  WORKING_DIR: "./terraform"
+
+jobs:
+
+  # ── Job 1: Deploy to Dev ──────────────────────────────────────────────────
+  deploy_dev:
+    name: Deploy to Dev
+    runs-on: ubuntu-latest
+    if: github.ref != 'refs/heads/main'
+    environment: dev
+
+    permissions:
+      contents: read
+      id-token: write    # ← required for Workload Identity Federation
+
+    env:
+      ARM_CLIENT_ID:       ${{ secrets.ARM_CLIENT_ID }}
+      ARM_CLIENT_SECRET:   ${{ secrets.ARM_CLIENT_SECRET }}
+      ARM_TENANT_ID:       ${{ secrets.ARM_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ secrets.ARM_SUBSCRIPTION_ID }}
+      SNOWFLAKE_ACCOUNT:   ${{ secrets.SNOWFLAKE_ACCOUNT }}
+      SNOWFLAKE_USER:      ${{ secrets.SNOWFLAKE_USER }}
+      SNOWFLAKE_PASSWORD:  ${{ secrets.SNOWFLAKE_PASSWORD }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Authenticate to GCP via Workload Identity
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+
+      - name: Terraform Init (dev state)
+        working-directory: ${{ env.WORKING_DIR }}
+        run: |
+          terraform init \
+            -backend-config="resource_group_name=${{ secrets.TF_BACKEND_RESOURCE_GROUP }}" \
+            -backend-config="storage_account_name=${{ secrets.TF_BACKEND_STORAGE_ACCOUNT }}" \
+            -backend-config="container_name=tfstate" \
+            -backend-config="key=dev.tfstate"
+
+      - name: Clean state bindings (One-time state fix)
+        working-directory: ${{ env.WORKING_DIR }}
+        run: |
+          terraform state rm google_bigquery_dataset.rideco_analytics || true
+          terraform state rm google_bigquery_table.city_summary || true
+          terraform state rm google_bigquery_table.driver_performance || true
+          terraform state rm snowflake_database.rideco || true
+          terraform state rm snowflake_schema.ops || true
+          terraform state rm snowflake_warehouse.rideco_wh || true
+          terraform state rm snowflake_account_role.analyst || true
+          terraform state rm snowflake_user.analyst_user || true
+          
+      - name: Terraform Plan (dev)
+        working-directory: ${{ env.WORKING_DIR }}
+        run: |
+          terraform plan \
+            -var="environment=dev" \
+            -var="gcp_project_id=${{ secrets.GCP_PROJECT_ID }}" \
+            -var="snowflake_account=${{ secrets.SNOWFLAKE_ACCOUNT }}" \
+            -var="snowflake_username=${{ secrets.SNOWFLAKE_USER }}" \
+            -var="snowflake_password=${{ secrets.SNOWFLAKE_PASSWORD }}" \
+            -var="synapse_sql_admin_password=${{ secrets.SYNAPSE_SQL_PASSWORD }}" \
+            -out=tfplan
+
+      - name: Terraform Apply (dev)
+        working-directory: ${{ env.WORKING_DIR }}
+        run: terraform apply -auto-approve tfplan
+
+  # ── Job 2: Deploy to Production ───────────────────────────────────────────
+  deploy_prod:
+    name: Deploy to Production
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    environment: production
+
+    permissions:
+      contents: read
+      id-token: write
+
+    env:
+      ARM_CLIENT_ID:       ${{ secrets.ARM_CLIENT_ID }}
+      ARM_CLIENT_SECRET:   ${{ secrets.ARM_CLIENT_SECRET }}
+      ARM_TENANT_ID:       ${{ secrets.ARM_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ secrets.ARM_SUBSCRIPTION_ID }}
+      SNOWFLAKE_ACCOUNT:   ${{ secrets.SNOWFLAKE_ACCOUNT }}
+      SNOWFLAKE_USER:      ${{ secrets.SNOWFLAKE_USER }}
+      SNOWFLAKE_PASSWORD:  ${{ secrets.SNOWFLAKE_PASSWORD }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Authenticate to GCP via Workload Identity
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+
+      - name: Terraform Init (prod state)
+        working-directory: ${{ env.WORKING_DIR }}
+        run: |
+          terraform init \
+            -backend-config="resource_group_name=${{ secrets.TF_BACKEND_RESOURCE_GROUP }}" \
+            -backend-config="storage_account_name=${{ secrets.TF_BACKEND_STORAGE_ACCOUNT }}" \
+            -backend-config="container_name=tfstate" \
+            -backend-config="key=prod.tfstate"
+
+      - name: Terraform Plan (prod)
+        working-directory: ${{ env.WORKING_DIR }}
+        run: |
+          terraform plan \
+            -var="environment=prod" \
+            -var="gcp_project_id=${{ secrets.GCP_PROJECT_ID }}" \
+            -var="snowflake_account=${{ secrets.SNOWFLAKE_ACCOUNT }}" \
+            -var="snowflake_username=${{ secrets.SNOWFLAKE_USER }}" \
+            -var="snowflake_password=${{ secrets.SNOWFLAKE_PASSWORD }}" \
+            -var="synapse_sql_admin_password=${{ secrets.SYNAPSE_SQL_PASSWORD }}" \
+            -out=tfplan
+
+      - name: Terraform Apply (prod)
+        working-directory: ${{ env.WORKING_DIR }}
+        run: terraform apply -auto-approve tfplan
+
+      - name: Install test dependencies
+        run: pip install snowflake-connector-python google-cloud-bigquery azure-mgmt-synapse azure-identity
+
+      - name: Run smoke tests
+        env:
+          SNOWFLAKE_ACCOUNT:        ${{ secrets.SNOWFLAKE_ACCOUNT }}
+          SNOWFLAKE_USER:           ${{ secrets.SNOWFLAKE_USER }}
+          SNOWFLAKE_PASSWORD:       ${{ secrets.SNOWFLAKE_PASSWORD }}
+          GCP_PROJECT_ID:           ${{ secrets.GCP_PROJECT_ID }}
+          ARM_TENANT_ID:            ${{ secrets.ARM_TENANT_ID }}
+          ARM_CLIENT_ID:            ${{ secrets.ARM_CLIENT_ID }}
+          ARM_CLIENT_SECRET:        ${{ secrets.ARM_CLIENT_SECRET }}
+          ARM_SUBSCRIPTION_ID:      ${{ secrets.ARM_SUBSCRIPTION_ID }}
+          SYNAPSE_RESOURCE_GROUP:   ${{ secrets.SYNAPSE_RESOURCE_GROUP }}
+          SYNAPSE_WORKSPACE_NAME:   ${{ secrets.SYNAPSE_WORKSPACE_NAME }}
+        run: python tests/smoke_test.py

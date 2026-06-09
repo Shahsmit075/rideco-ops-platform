@@ -1,0 +1,95 @@
+# ============================================================
+# Terraform
+# ============================================================
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+*.tfstate.backup
+crash.log
+
+# CRITICAL: tfvars contain real passwords/usernames — never commit
+*.tfvars
+*.tfvars.json
+
+# ============================================================
+# Secrets & Credentials
+# ============================================================
+.env
+.env.*
+*.env
+secrets.yaml
+secrets.yml
+secret.yaml
+secret.yml
+credentials.json
+service_account.json
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+*.jks
+kubeconfig
+kubeconfig.*
+kubernetes/secret.yaml
+
+# ============================================================
+# Python
+# ============================================================
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# ============================================================
+# Jupyter Notebooks
+# ============================================================
+.ipynb_checkpoints/
+**/.ipynb_checkpoints
+
+# ============================================================
+# Cloud Provider Auth Files
+# ============================================================
+# GCP
+gcloud/
+application_default_credentials.json
+# Azure
+.azure/
+azureauth.json
+# Snowflake
+snowflake_private_key.p8
+
+# ============================================================
+# CI/CD & GitHub Actions
+# ============================================================
+# Backup workflow files with real values should not be committed
+# (keep .github/workflows/*.yml but not scratch/backup txt files)
+.github/workflows/*.txt
+.github/workflows/*.bak
+
+# ============================================================
+# IDE & OS
+# ============================================================
+.DS_Store
+**/.DS_Store
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+Thumbs.db
+
+# ============================================================
+# Logs & Temp
+# ============================================================
+logs/
+*.log
+tmp/
+temp/

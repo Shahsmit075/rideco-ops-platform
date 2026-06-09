@@ -1,0 +1,107 @@
+data "azurerm_client_config" "current" {}
+
+# === AZURE IMPORTS ===
+
+import {
+  to = azurerm_resource_group.rideco
+  id = "/subscriptions/${data.azurerm_client_config.current.subscription_id}/resourceGroups/${local.resource_prefix}-rg"
+}
+
+import {
+  to = azurerm_storage_account.adls
+  id = "/subscriptions/${data.azurerm_client_config.current.subscription_id}/resourceGroups/${local.resource_prefix}-rg/providers/Microsoft.Storage/storageAccounts/${local.project}adls${local.environment}"
+}
+
+import {
+  to = azurerm_data_factory.rideco
+  id = "/subscriptions/${data.azurerm_client_config.current.subscription_id}/resourceGroups/${local.resource_prefix}-rg/providers/Microsoft.DataFactory/factories/${local.resource_prefix}-adf"
+}
+
+import {
+  to = azurerm_synapse_workspace.rideco
+  id = "/subscriptions/${data.azurerm_client_config.current.subscription_id}/resourceGroups/${local.resource_prefix}-rg/providers/Microsoft.Synapse/workspaces/${local.resource_prefix}-synapse"
+}
+
+import {
+  to = azurerm_role_assignment.adf_adls_access
+  id = "/subscriptions/${data.azurerm_client_config.current.subscription_id}/resourceGroups/${local.resource_prefix}-rg/providers/Microsoft.Storage/storageAccounts/${local.project}adls${local.environment}/providers/Microsoft.Authorization/roleAssignments/9f93806f1e705ab640b900812bb40692"
+}
+
+import {
+  to = azurerm_synapse_sql_pool.rideco
+  id = "/subscriptions/${data.azurerm_client_config.current.subscription_id}/resourceGroups/${local.resource_prefix}-rg/providers/Microsoft.Synapse/workspaces/${local.resource_prefix}-synapse/sqlPools/RideCoPool"
+}
+
+import {
+  to = azurerm_storage_data_lake_gen2_filesystem.synapse
+  id = "https://${local.project}adls${local.environment}.dfs.core.windows.net/synapse"
+}
+
+import {
+  to = azurerm_storage_container.bronze
+  id = "https://${local.project}adls${local.environment}.blob.core.windows.net/bronze"
+}
+
+import {
+  to = azurerm_storage_container.silver
+  id = "https://${local.project}adls${local.environment}.blob.core.windows.net/silver"
+}
+
+import {
+  to = azurerm_storage_container.gold
+  id = "https://${local.project}adls${local.environment}.blob.core.windows.net/gold"
+}
+
+import {
+  to = azurerm_storage_container.archive
+  id = "https://${local.project}adls${local.environment}.blob.core.windows.net/archive"
+}
+
+# === GCP IMPORTS ===
+
+import {
+  to = google_storage_bucket.rideco_gold
+  id = "${var.gcp_project_id}/${local.resource_prefix}-gold-data"
+}
+
+import {
+  to = google_bigquery_dataset.rideco_analytics
+  id = "projects/${var.gcp_project_id}/datasets/rideco_analytics"
+}
+
+import {
+  to = google_bigquery_table.city_summary
+  id = "projects/${var.gcp_project_id}/datasets/rideco_analytics/tables/city_summary"
+}
+
+import {
+  to = google_bigquery_table.driver_performance
+  id = "projects/${var.gcp_project_id}/datasets/rideco_analytics/tables/driver_performance"
+}
+
+# === SNOWFLAKE IMPORTS ===
+
+import {
+  to = snowflake_database.rideco
+  id = "RIDECO"
+}
+
+import {
+  to = snowflake_schema.ops
+  id = "RIDECO.OPS"
+}
+
+import {
+  to = snowflake_warehouse.rideco_wh
+  id = "RIDECO_WH"
+}
+
+import {
+  to = snowflake_account_role.analyst
+  id = "ANALYST"
+}
+
+import {
+  to = snowflake_user.analyst_user
+  id = "ANALYST_USER"
+}

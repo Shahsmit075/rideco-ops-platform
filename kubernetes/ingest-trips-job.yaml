@@ -1,0 +1,41 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ingest-trips-job
+  namespace: default
+spec:
+  backoffLimit: 2          # retry max 2 times on failure
+  template:
+    spec:
+      restartPolicy: Never # never restart — if it fails, mark as failed
+      containers:
+        - name: ingest-trips
+          image: rideco-ingest:latest
+          imagePullPolicy: Never   # use local minikube image
+          env:
+            - name: FILE_NAME
+              value: "trips.csv"
+            # Load from ConfigMap
+            - name: ADLS_CONTAINER
+              valueFrom:
+                configMapKeyRef:
+                  name: rideco-ingestion-config
+                  key: ADLS_CONTAINER
+            - name: LOG_LEVEL
+              valueFrom:
+                configMapKeyRef:
+                  name: rideco-ingestion-config
+                  key: LOG_LEVEL
+            # Load from Secret
+            - name: ADLS_CONNECTION_STRING
+              valueFrom:
+                secretKeyRef:
+                  name: rideco-ingestion-secret
+                  key: ADLS_CONNECTION_STRING
+          volumeMounts:
+            - name: csv-data
+              mountPath: /data
+      volumes:
+        - name: csv-data
+          hostPath:
+            path: /data   # local path with CSV files

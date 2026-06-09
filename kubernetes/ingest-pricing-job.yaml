@@ -1,0 +1,39 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ingest-pricing-job
+  namespace: default
+spec:
+  backoffLimit: 2
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: ingest-pricing
+          image: rideco-ingest:latest
+          imagePullPolicy: Never
+          env:
+            - name: FILE_NAME
+              value: "pricing.csv"
+            - name: ADLS_CONTAINER
+              valueFrom:
+                configMapKeyRef:
+                  name: rideco-ingestion-config
+                  key: ADLS_CONTAINER
+            - name: LOG_LEVEL
+              valueFrom:
+                configMapKeyRef:
+                  name: rideco-ingestion-config
+                  key: LOG_LEVEL
+            - name: ADLS_CONNECTION_STRING
+              valueFrom:
+                secretKeyRef:
+                  name: rideco-ingestion-secret
+                  key: ADLS_CONNECTION_STRING
+          volumeMounts:
+            - name: csv-data
+              mountPath: /data
+      volumes:
+        - name: csv-data
+          hostPath:
+            path: /data
